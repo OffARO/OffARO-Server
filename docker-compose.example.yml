@@ -1,0 +1,74 @@
+# OffARO Server — example Docker Compose for self-hosting.
+#
+# Runs the published image from Docker Hub — no source checkout needed:
+#     docker compose -f docker-compose.example.yml up -d
+#
+# This default is a plain HTTP/WS server on port 17777, fine on a trusted LAN
+# (e.g. a club/KO network). For an internet-facing server, use the TLS variant
+# in the comment at the bottom.
+
+services:
+  offaro-server:
+    image: offaro/offaro-server:latest
+    container_name: offaro-server
+    restart: unless-stopped
+    ports:
+      - "17777:17777"            # OffARO clients connect here
+    volumes:
+      - offaro-data:/data        # SQLite database — keep it on a named volume
+    environment:
+      OFFARO_NAME: "My OffARO Server"   # the name clients see on the LAN
+      OFFARO_LOG_LEVEL: "info"
+      # Optional — encrypt the transport envelope on open networks. (Event
+      # content is ALWAYS end-to-end encrypted by clients regardless of this.)
+      # OFFARO_TRANSPORT_PSK: "change-me"
+      # Optional — expose /stats to a remote dashboard with this bearer token.
+      # Leave unset to keep /stats reachable only from the container's host.
+      # OFFARO_STATS_TOKEN: "change-me"
+
+volumes:
+  offaro-data:
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Internet-facing server with TLS
+# ─────────────────────────────────────────────────────────────────────────────
+# Don't expose plaintext 17777 to the internet. Instead run a reverse proxy that
+# terminates TLS and forwards to the server over the internal Docker network, and
+# tell the server to trust the proxy (for correct client IPs) and to stop
+# advertising itself on the LAN. Replace the block above with:
+#
+# services:
+#   offaro-server:
+#     image: offaro/offaro-server:latest
+#     container_name: offaro-server
+#     restart: unless-stopped
+#     expose:
+#       - "17777"                # internal only — not published to the host
+#     volumes:
+#       - offaro-data:/data
+#     environment:
+#       OFFARO_NAME: "My OffARO Server"
+#       OFFARO_TRUST_PROXY: "true"   # honour X-Forwarded-For from the proxy
+#       OFFARO_ANNOUNCE: "false"     # a public server is not a LAN target
+#
+#   proxy:
+#     image: jc21/nginx-proxy-manager:latest
+#     container_name: nginx-proxy-manager
+#     restart: unless-stopped
+#     ports:
+#       - "80:80"                # ACME HTTP-01 challenge + redirect to HTTPS
+#       - "443:443"              # HTTPS
+#       - "17777:443"            # HTTPS on the OffARO client port
+#       - "127.0.0.1:81:81"      # admin UI, localhost only (SSH-tunnel to reach)
+#     volumes:
+#       - npm-data:/data
+#       - npm-letsencrypt:/etc/letsencrypt
+#
+# volumes:
+#   offaro-data:
+#   npm-data:
+#   npm-letsencrypt:
+#
+# In the proxy admin UI, add a Proxy Host: your domain -> forward to
+# offaro-server:17777 (http), request a Let's Encrypt cert, force SSL + WebSockets
+# support. Clients then connect with https:// / wss:// and see the 🔒 TLS badge.

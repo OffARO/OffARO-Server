@@ -1,0 +1,8 @@
+{
+  "serverName": "My OffARO Server",
+  "port": 17777,
+  "bindAddress": "0.0.0.0",
+  "transportPsk": "change-me-or-remove-for-no-transport-encryption",
+  "endedRetentionDays": 7,
+  "logLevel": "info"
+}
